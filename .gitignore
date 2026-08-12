@@ -1,3 +1,31 @@
+### Node ###
+node_modules/
+npm-debug.log*
+.env
+.env.local
+coverage/
+dist/
+*.log
+
+### Firebase ###
+.firebase/
+firebase-debug.log
+firebase-export-*/
+
+### Flutter/Dart ###
+mobile/.dart_tool/
+mobile/.flutter-plugins
+mobile/.flutter-plugins-dependencies
+mobile/.packages
+mobile/build/
+mobile/**/generated_plugin_registrant.dart
+mobile/*.iml
+
+### Editors ###
+.vscode/
+.idea/
+.DS_Store
+
 ### AL ###
 #Template for AL projects for Dynamics 365 Business Central
 #launch.json folder

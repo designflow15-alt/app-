@@ -1,0 +1,13 @@
+{
+  "name": "social-post-functions",
+  "description": "Firebase Cloud Functions for real-time sync, analytics aggregation, and Make.com webhook receipt",
+  "main": "index.js",
+  "engines": {
+    "node": "20"
+  },
+  "dependencies": {
+    "firebase-admin": "^12.7.0",
+    "firebase-functions": "^5.1.1"
+  },
+  "private": true
+}
