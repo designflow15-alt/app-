@@ -1,0 +1,419 @@
+// 90D — 90 Day Transformation
+// Prisma schema. SQLite for zero-config persistence; swap the datasource
+// to Postgres/MySQL in production by changing `provider` + `DATABASE_URL`.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// AUTH + PROFILE
+// ---------------------------------------------------------------------------
+
+model User {
+  id            String   @id @default(cuid())
+  email         String   @unique
+  passwordHash  String?
+  name          String?
+  image         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Onboarding answers
+  onboardingComplete Boolean  @default(false)
+  age                Int?
+  mainGoal           String? // freeform
+  fitnessLevel       String? // beginner | intermediate | advanced
+  readingHabit       String? // none | occasional | regular
+  workGoal           String? // freeform
+  socialConfidence   String? // low | medium | high
+  datingGoal         String? // freeform
+  wakeTime           String? // "06:30"
+  sleepTime          String? // "23:00"
+  workoutTime        String? // available window, e.g. "45 min"
+  dailyAvailableTime String? // total free time per day
+  readingTime        String? // preferred reading time of day
+
+  // Fitness preferences
+  workoutLocation String? // gym | home | mma | running
+  workoutLevel    String? // beginner | intermediate | advanced
+
+  // Program state
+  startDate DateTime?
+  xp        Int       @default(0)
+  level     Int       @default(1)
+
+  // Notification preferences (JSON: { morning:{enabled,time}, workout:{...}, reading:{...}, social:{...}, night:{...} })
+  notificationPrefs String?
+
+  theme String @default("dark") // dark | light | system
+
+  resetToken       String?  @unique
+  resetTokenExpiry DateTime?
+
+  revenueGoal Float?
+
+  dailyTasks       DailyTask[]
+  habits           Habit[]
+  workouts         Workout[]
+  books            Book[]
+  readingSessions  ReadingSession[]
+  bookNotes        BookNote[]
+  conversations    Conversation[]
+  coachSessions    CoachSession[]
+  socialActivities SocialActivity[]
+  dateEntries      DateEntry[]
+  instagramPosts   InstagramPost[]
+  businessTasks    BusinessTask[]
+  dailyScores      DailyScore[]
+  streaks          Streak[]
+  achievements     Achievement[]
+  weeklyReviews    WeeklyReview[]
+  groomingLogs     GroomingLog[]
+  notifications    Notification[]
+}
+
+// ---------------------------------------------------------------------------
+// DAILY TASKS + HABITS
+// ---------------------------------------------------------------------------
+
+// Recurring habit template (one row per category per user), used to seed
+// each day's DailyTask instance and to display long-running targets.
+model Habit {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category  String // workout | reading | business | social | grooming
+  title     String
+  targetPerDay String? // e.g. "30 minutes", "3 hours", "2 people"
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+// One instance of a task on a specific program day.
+model DailyTask {
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day           Int // program day, 1-90
+  date          DateTime // calendar date
+  category      String // workout | reading | business | social | grooming
+  title         String
+  completed     Boolean   @default(false)
+  completedAt   DateTime?
+  notes         String?
+  timerSeconds  Int       @default(0)
+  targetMinutes Int? // planned duration, when relevant
+  createdAt     DateTime  @default(now())
+
+  @@unique([userId, day, category])
+  @@index([userId, date])
+}
+
+// ---------------------------------------------------------------------------
+// FITNESS
+// ---------------------------------------------------------------------------
+
+model Workout {
+  id          String       @id @default(cuid())
+  userId      String
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day         Int
+  date        DateTime
+  splitDay    String // e.g. "Upper Body", "MMA / Conditioning"
+  location    String? // gym | home | mma | running
+  durationSec Int          @default(0)
+  completed   Boolean      @default(false)
+  notes       String?
+  sets        WorkoutSet[]
+  createdAt   DateTime     @default(now())
+
+  @@index([userId, date])
+}
+
+model WorkoutSet {
+  id         String  @id @default(cuid())
+  workoutId  String
+  workout    Workout @relation(fields: [workoutId], references: [id], onDelete: Cascade)
+  exercise   String
+  setNumber  Int
+  reps       Int?
+  weightKg   Float?
+  isPR       Boolean @default(false)
+
+  @@index([workoutId])
+}
+
+// ---------------------------------------------------------------------------
+// READING
+// ---------------------------------------------------------------------------
+
+model Book {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title        String
+  author       String?
+  category     String? // confidence | communication | negotiation | habits | business | money | custom
+  totalPages   Int?
+  currentPage  Int      @default(0)
+  status       String   @default("reading") // reading | completed | queued
+  startedAt    DateTime @default(now())
+  completedAt  DateTime?
+  isCustom     Boolean  @default(true)
+
+  sessions ReadingSession[]
+  notes    BookNote[]
+
+  @@index([userId])
+}
+
+model ReadingSession {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bookId       String?
+  book         Book?    @relation(fields: [bookId], references: [id], onDelete: SetNull)
+  day          Int
+  date         DateTime
+  minutes      Int
+  pagesRead    Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  @@index([userId, date])
+}
+
+// The "3 Lessons" reflection, tied to a book (and optionally a session/day).
+model BookNote {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bookId     String
+  book       Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  day        Int?
+  learned    String?
+  surprised  String?
+  willApply  String?
+  createdAt  DateTime @default(now())
+
+  @@index([userId, bookId])
+}
+
+// ---------------------------------------------------------------------------
+// GROOMING
+// ---------------------------------------------------------------------------
+
+model GroomingLog {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day        Int
+  date       DateTime
+  checklist  String // JSON string: { shower:bool, teeth:bool, hair:bool, beard:bool, face:bool, fragrance:bool, clothes:bool, shoes:bool, nails:bool }
+  createdAt  DateTime @default(now())
+
+  @@unique([userId, day])
+}
+
+// ---------------------------------------------------------------------------
+// SOCIAL SKILLS
+// ---------------------------------------------------------------------------
+
+model Conversation {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day        Int
+  date       DateTime
+  started    Boolean  @default(true)
+  completed  Boolean  @default(false)
+  isNewPerson Boolean @default(false)
+  context    String? // e.g. "coffee shop", "gym", "work"
+  notes      String?
+  confidenceRating Int? // 1-5
+  createdAt  DateTime @default(now())
+
+  @@index([userId, date])
+}
+
+model SocialActivity {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day       Int
+  date      DateTime
+  title     String
+  type      String? // event | meetup | party | networking | other
+  notes     String?
+  createdAt DateTime @default(now())
+
+  @@index([userId, date])
+}
+
+// AI conversation-practice roleplay sessions (Conversation Coach feature).
+model CoachSession {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scenario   String // small_talk | new_person | friend | dating | first_date | networking | difficult
+  transcript String // JSON string of {role, text}[]
+  feedback   String? // JSON string of scored feedback
+  createdAt  DateTime @default(now())
+
+  @@index([userId])
+}
+
+// ---------------------------------------------------------------------------
+// DATING
+// ---------------------------------------------------------------------------
+
+model DateEntry {
+  id                String   @id @default(cuid())
+  userId            String
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day               Int
+  date              DateTime
+  personInitials    String? // deliberately not a full name — privacy by default
+  location          String?
+  whatWeTalkedAbout String?
+  howIFelt          String?
+  whatILiked        String?
+  compatibilityScore Int? // 1-5
+  stage             String @default("date") // meetup | date | ongoing
+  nextStep          String?
+  createdAt         DateTime @default(now())
+
+  @@index([userId, date])
+}
+
+// ---------------------------------------------------------------------------
+// INSTAGRAM / PERSONAL BRAND
+// ---------------------------------------------------------------------------
+
+model InstagramPost {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day          Int
+  date         DateTime
+  type         String // post | story
+  pillar       String // fitness | business | lifestyle
+  caption      String?
+  likes        Int?
+  comments     Int?
+  profileVisits Int?
+  followerCountSnapshot Int?
+  createdAt    DateTime @default(now())
+
+  @@index([userId, date])
+}
+
+// ---------------------------------------------------------------------------
+// BUSINESS / WORK
+// ---------------------------------------------------------------------------
+
+model BusinessTask {
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day          Int
+  date         DateTime
+  title        String
+  completed    Boolean   @default(false)
+  focusMinutes Int       @default(0)
+  revenue      Float?
+  leads        Int?
+  clients      Int?
+  notes        String?
+  createdAt    DateTime  @default(now())
+
+  @@index([userId, date])
+}
+
+// ---------------------------------------------------------------------------
+// SCORING / STREAKS / GAMIFICATION
+// ---------------------------------------------------------------------------
+
+model DailyScore {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day          Int
+  date         DateTime
+  workoutDone  Boolean  @default(false)
+  readingDone  Boolean  @default(false)
+  businessDone Boolean  @default(false)
+  socialDone   Boolean  @default(false)
+  groomingDone Boolean  @default(false)
+  score        Int      @default(0) // 0-5
+  xpEarned     Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  @@unique([userId, day])
+}
+
+model Streak {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category     String   // workout | reading | business | social | grooming | discipline
+  current      Int      @default(0)
+  best         Int      @default(0)
+  lastDate     DateTime?
+  updatedAt    DateTime @updatedAt
+
+  @@unique([userId, category])
+}
+
+model Achievement {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  key        String // matches static catalog key
+  title      String
+  description String
+  icon       String @default("🏆")
+  unlockedAt DateTime @default(now())
+
+  @@unique([userId, key])
+}
+
+model WeeklyReview {
+  id                 String   @id @default(cuid())
+  userId             String
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  weekNumber         Int
+  startDay           Int
+  endDay             Int
+  workoutsCount      Int      @default(0)
+  readingMinutes     Int      @default(0)
+  focusHours         Float    @default(0)
+  newConversations   Int      @default(0)
+  meaningfulDates     Int      @default(0)
+  whatImproved       String?
+  nextWeekChange     String?
+  report             String? // generated summary text
+  createdAt          DateTime @default(now())
+
+  @@unique([userId, weekNumber])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String // morning | workout | reading | social | night
+  title     String
+  body      String
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId, read])
+}

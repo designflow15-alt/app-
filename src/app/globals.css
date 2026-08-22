@@ -1,0 +1,62 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: 255 255 255;
+  --foreground: 10 10 11;
+}
+
+.dark {
+  --background: 10 10 11;
+  --foreground: 246 246 248;
+}
+
+* {
+  border-color: theme("colors.ink.200" / 40%);
+}
+
+.dark * {
+  border-color: theme("colors.ink.700" / 60%);
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background-color: rgb(var(--background));
+  color: rgb(var(--foreground));
+  font-feature-settings: "cv11", "ss01";
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-thumb {
+  background: theme("colors.ink.400" / 40%);
+  border-radius: 999px;
+}
+
+@layer utilities {
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .glass {
+    @apply bg-white/70 dark:bg-ink-900/60 backdrop-blur-xl;
+  }
+
+  .card {
+    @apply rounded-2xl border border-ink-100 dark:border-ink-700 bg-white dark:bg-ink-800/60 shadow-sm;
+  }
+
+  .safe-bottom {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
