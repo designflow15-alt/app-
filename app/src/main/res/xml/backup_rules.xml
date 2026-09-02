@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   Exclude the encrypted API key store and its keyset from backup so a
+   restored install never ships a stale, unusable ciphertext.
+-->
+<full-backup-content>
+    <exclude domain="sharedpref" path="jarvis_secure_prefs.xml" />
+    <exclude domain="sharedpref" path="jarvis_secure_prefs__androidx_security_crypto_encrypted_prefs_key_keyset.xml" />
+    <exclude domain="sharedpref" path="jarvis_secure_prefs__androidx_security_crypto_encrypted_prefs_value_keyset.xml" />
+</full-backup-content>
